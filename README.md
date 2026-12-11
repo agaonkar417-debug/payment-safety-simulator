@@ -39,3 +39,7 @@ With the included Dockerfile, e.g. on Render: push this folder to a GitHub repo 
   - Safety limits so a public site can't be used to spam numbers or run up your bill: at most 5 real SMS per number per hour and 30 per hour in total. Set `OTP_SMS_ALLOW` (comma-separated, e.g. `+919876543210`) to send real SMS only to those numbers.
 - **Real app message via Telegram (free):** create a bot with @BotFather, send it any message, then set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. App-notification OTPs are then also sent to that Telegram chat.
 - When none are set, nothing real is sent. The server prints which ones are ON when it starts, and the service log shows "sent" or "failed" for each real message.
+
+## Claude-hosted version
+
+The same simulator also runs on Claude, with no server: see [claude-page/](claude-page/README.md). It can send the OTP to your own phone through your Claude account.
