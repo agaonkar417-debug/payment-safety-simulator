@@ -1,0 +1,19 @@
+@echo off
+rem Smart Payment Safety Simulator - run with REAL OTP SMS through Twilio Verify.
+rem Your keys are only kept in this window while it runs. They are not saved anywhere.
+cd /d "%~dp0"
+title Payment Simulator (real SMS)
+echo.
+echo  Smart Payment Safety Simulator - real OTP SMS with Twilio Verify
+echo  Find these in the Twilio Console (see TWILIO-SETUP.md).
+echo.
+set /p TWILIO_ACCOUNT_SID=  Account SID (starts with AC): 
+for /f "usebackq delims=" %%t in (`powershell -NoProfile -Command "$s=Read-Host '  Auth Token (hidden)' -AsSecureString; [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))"`) do set "TWILIO_AUTH_TOKEN=%%t"
+set /p TWILIO_VERIFY_SERVICE_SID=  Verify Service SID (starts with VA): 
+echo.
+where javac >nul 2>nul || (echo  Java JDK not found. Install JDK 17 or newer, then run this again. & pause & exit /b 1)
+javac PaymentServer.java || (echo  Compile failed. & pause & exit /b 1)
+echo  Opening http://localhost:8080 in your browser...
+start "" http://localhost:8080
+java PaymentServer
+pause
