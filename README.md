@@ -24,6 +24,19 @@ Simulation only: no real payment, SMS or money transfer happens.
 
 The OTP travels through your private Claude storage, so it arrives only while the phone has internet. Only the page owner can use this; other visitors get the simulated phone.
 
+## Real SMS version (Java server + Twilio)
+
+`server/` holds a Java version where the client calls a real `PaymentServer` over HTTP, and the OTP can
+arrive as a **real SMS** through Twilio Verify.
+
+- **On your PC:** run `server/run-with-twilio.bat` (Windows) or `server/run-with-twilio.sh` and paste your
+  Twilio values when asked. See `server/TWILIO-SETUP.md`.
+- **On the web:** deploy on Railway with the `Dockerfile`; see `DEPLOY-RAILWAY.md`.
+
+Twilio keys are never stored in this repo. They live only in the script window or in the host's settings.
+
 ## Files
 
 - `index.html`: the whole app (client and simulated services). Opened outside Claude it still works, with the simulated phone only.
+- `server/`: Java `PaymentServer`, its web client `client.html`, run scripts and Twilio setup.
+- `Dockerfile`, `DEPLOY-RAILWAY.md`: web hosting for the real-SMS version.
