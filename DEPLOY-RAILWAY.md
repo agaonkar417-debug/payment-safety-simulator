@@ -37,3 +37,7 @@ Other numbers still get the simulated OTP on the on-screen phone. Railway redepl
 - A Twilio trial only texts verified numbers (up to 5), and has 40 free verifications.
 - Every push to `main` redeploys automatically.
 - The Claude-hosted version (`index.html`) is separate and keeps working without any of this.
+
+## Real payments
+
+To take real PhonePe / Google Pay (UPI) payments on this deploy, follow [server/GO-LIVE.md](server/GO-LIVE.md). Add a Railway Volume at `/data` and set `PAYMENTS_FILE=/data/payments.json` so payment records survive redeploys.

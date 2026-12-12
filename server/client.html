@@ -18,6 +18,8 @@ header{background:var(--band);color:#fff;padding:28px 16px 30px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 h1{font:700 clamp(30px,4.6vw,48px)/1.05 "Red Hat Display",sans-serif;margin:0 0 8px}
 header p{margin:0;color:#c9d3ee;max-width:70ch}
+.tag.live{background:#e0115f;border-color:#e0115f;font-weight:700}.tag.sbx{background:#127a46;border-color:#127a46;font-weight:700}
+footer a{color:#fff}
 .tag{display:inline-block;margin-top:14px;background:#ffffff1a;border:1px solid #ffffff33;border-radius:99px;padding:4px 12px;font-size:14px}
 h2{font:700 20px/1.2 "Red Hat Display",sans-serif;margin:0 0 14px}
 h3{font:700 17px/1.2 "Red Hat Display",sans-serif;margin:0 0 6px}
@@ -102,7 +104,7 @@ footer{background:var(--band);color:#c9d3ee;padding:20px 16px;font-size:14px;tex
 <header><div class="wrap">
 <h1>Smart Payment Safety Simulator</h1>
 <p>A browser client talks to Order, Payment and Delivery services through an API. Place an order, confirm it with a one-time password, then break the payment service and watch retries, timeouts and the circuit breaker protect the customer.</p>
-<span class="tag">Simulation only: no real payment happens. SMS is simulated unless the server owner turns on real SMS</span>
+<span class="tag" id="modeTag">Simulation only: no real payment happens. SMS is simulated unless the server owner turns on real SMS</span>
 </div></header>
 
 <main class="wrap">
@@ -133,10 +135,13 @@ footer{background:var(--band);color:#c9d3ee;padding:20px 16px;font-size:14px;tex
  <label for="mobile">Mobile number for the OTP</label>
  <div class="mob"><span>+91</span><input id="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" placeholder="98765 43210" aria-describedby="mobErr"></div>
  <p class="small" id="mobErr">The OTP SMS goes to this number. 10 digits, starting with 6, 7, 8 or 9.</p>
- <label for="net">Client network</label>
+ <div id="netBox"><label for="net">Client network</label>
  <select id="net"><option value="5G">5G (fast)</option><option value="4G">4G (slower)</option><option value="3G">3G (payment call times out after 3 s)</option></select>
- <label for="chan">Send the OTP by</label>
+ </div>
+ <div id="chanBox"><label for="chan">Send the OTP by</label>
  <select id="chan"><option value="auto">SMS first, then app and email if SMS is stuck</option><option value="sms">SMS only</option><option value="push">App notification only</option><option value="email">Email only</option><option value="all">All channels at once</option></select>
+ </div>
+ <p class="small" id="payNote" hidden></p>
  <button class="main" id="bOrder">Place order</button>
  <p class="small">Placing the order sends a 6-digit OTP by SMS, app notification or email. Payment starts only after the right OTP is entered.</p>
 </div>
@@ -203,7 +208,7 @@ footer{background:var(--band);color:#c9d3ee;padding:20px 16px;font-size:14px;tex
 </section>
 </div>
 </main>
-<footer>Student project demonstration. Client in your browser, services in the Java PaymentServer. Simulation only.</footer>
+<footer><span id="footText">Student project demonstration. Client in your browser, services in the Java PaymentServer. Simulation only.</span><br><a href="/terms">Terms</a> · <a href="/refund-policy">Refund and cancellation policy</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a></footer>
 
 <script>
 {
@@ -251,11 +256,11 @@ async function pollLog(){try{const d=await (await fetch('/api/demo/log',{cache:'
 const COOLDOWN=6000;
 
 /* ================= CLIENT APP ================= */
-const C={order:null,otpExp:0,busy:false};
+const C={order:null,otpExp:0,busy:false,cfg:{realPayments:false}};
 const LAT={'5G':60,'4G':400,'3G':650};
 // Simulated HTTP transport: the client only talks to the service through this
 async function api(method,path,body,opts={}){
- const net=$('net').value,lat=LAT[net],t0=performance.now(),quiet=opts.quiet;
+ const net=$('net').value,lat=C.cfg.realPayments?0:LAT[net],t0=performance.now(),quiet=opts.quiet;
  if(!quiet){line('netLog',[['→ '+method+' '+path+(body?' '+JSON.stringify(body):''),'req']]);flow('d0','go');$('lastReq').textContent='Last: '+method+' '+path}
  const ctrl=new AbortController();
  const call=(async()=>{await sleep(lat);const resp=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Network':net},body:body?JSON.stringify(body):undefined,signal:ctrl.signal,cache:'no-store'});const j=await resp.json();await sleep(lat);return {status:resp.status,body:j}})().catch(e=>({status:0,body:{error:'SERVER_UNREACHABLE'}}));
@@ -282,7 +287,8 @@ async function refresh(){
   ['Circuit breaker',d.circuit,d.circuit==='CLOSED'?'var(--ok)':d.circuit==='OPEN'?'var(--bad)':'var(--warn)'],
   ['Consecutive failures',d.consecutiveFailures+' / '+d.threshold,'',1],['Orders placed',d.orders,''],['Paid orders',d.paid,'var(--ok)'],
   ['OTPs sent',d.otpSent,''],['OTP messages delivered',d.msgDelivered,'var(--ok)'],['Messages waiting for phone',d.msgWaiting,d.msgWaiting?'var(--warn)':''],['Fallbacks to app or email',d.fallbacks,''],['Wrong OTP entries',d.otpFailed,'var(--warn)'],['Failure events',d.failures,'var(--bad)'],
-  ['Blocked by breaker',d.blocked,''],['Recovery events',d.recoveries,'var(--ok)']];
+  ['Blocked by breaker',d.blocked,''],['Recovery events',d.recoveries,'var(--ok)'],
+  ['Payments',d.payments==='PHONEPE_LIVE'?'PhonePe LIVE':d.payments==='PHONEPE_SANDBOX'?'PhonePe sandbox':'Simulated',d.payments==='PHONEPE_LIVE'?'var(--bad)':d.payments==='PHONEPE_SANDBOX'?'var(--ok)':''],['Waiting for PhonePe',d.paymentsPending||0,d.paymentsPending?'var(--warn)':''],['Refunds completed',d.refunds||0,'']];
  $('stats').innerHTML=st.map(([l,v,c,m])=>`<div class="stat"><div style="color:${c||'inherit'}">${v}</div><p>${l}</p>${m?'<div class="meter">'+[0,1,2].map(i=>`<i class="${i<Math.min(d.consecutiveFailures,3)?'on':''}"></i>`).join('')+'</div>':''}</div>`).join('');
 }
 
@@ -323,14 +329,15 @@ function showPhoneNum(){const n=cleanMobile();$('phNum').textContent=/^[6-9]\d{9
 function result(text,cls,{status=false,retry=false}={}){view('result');msg(text,cls);$('bStatus').hidden=!status;$('bRetry').hidden=!retry}
 
 async function placeOrder(){
- const mob=cleanMobile(),needSms=!['push','email'].includes($('chan').value);
+ const mob=cleanMobile(),needSms=C.cfg.otp!=='skipped'&&!['push','email'].includes($('chan').value);
  if(needSms&&!/^[6-9]\d{9}$/.test(mob)){mobHint(true);msg('Enter your mobile number so we can send the OTP by SMS.','warn');$('mobile').focus();return}
  mobHint(false);try{localStorage.setItem('spss.mobile',mob)}catch(e){}
  lock(true);node('Del','RUNNING','ok');msg('Placing order...');
- const r=await api('POST','/api/orders',{item:'Wireless Headphones',amount:1499,notify:$('chan').value,phone:mob?'+91'+mob:''});
+ const r=await api('POST','/api/orders',{notify:$('chan').value,phone:mob?'+91'+mob:''});   // the server sets the price
  lock(false);
  if(r.status===400){mobHint(true);msg('The server rejected the mobile number. Please check it.','bad');return}
  if(r.status!==201){msg('Could not place the order. Please try again.','bad');return}
+ if(r.body.otpSkipped){C.order=r.body.orderId;$('orderTag').textContent='Order '+C.order;msg('Order '+C.order+' placed. Taking you to PhonePe to pay.','ok');return pay()}
  C.to=r.body.to;
  C.order=r.body.orderId;C.otpExp=Date.now()+r.body.otpExpiresInSec*1000;$('orderTag').textContent='Order '+C.order;
  $('attLeft').textContent='3';$('otpIn').value='';$('chan2').value=$('chan').value;sentTo(r.body.notify,C.to);view('otp');$('otpIn').focus();
@@ -351,7 +358,47 @@ async function verify(){
  msg('Could not verify the OTP. Please try again.','bad');
 }
 
+// Real payments (PhonePe): the server returns a PhonePe payment page; after paying, PhonePe sends the customer back here.
+async function payReal(){
+ view('paying');lock(true);msg('Opening PhonePe...');
+ const r=await api('POST','/api/orders/'+C.order+'/pay',null,{timeout:25000});
+ lock(false);
+ if(r.timeout)return result('PhonePe is slow to answer, so we do not know yet if a payment page was created. Do NOT pay again: check the payment status.','warn',{status:true});
+ if(r.status===200&&r.body.status==='REDIRECT'){try{sessionStorage.setItem('spss.order',C.order)}catch(e){}msg((C.cfg.live?'Opening PhonePe to pay ':'Opening the PhonePe sandbox to pay ')+price()+'. Pay with PhonePe, Google Pay, any UPI app or a card. You will come back here afterwards.','ok');location.href=r.body.redirectUrl;return}
+ if(r.status===200)return showOrder(r.body);
+ node('Del','NOT SENT','');
+ const e=r.body.error;
+ if(e==='PAYMENT_PENDING')return result(r.body.message,'warn',{status:true});
+ if(e==='CIRCUIT_OPEN')return result('Payment NOT started. PhonePe failed several times in a row, so the circuit breaker is pausing payments for '+r.body.retryAfterSec+' more seconds. No money was taken.','bad',{retry:true});
+ result(r.body.message||('Payment could not be started ('+e+'). No money was taken.'),'bad',{retry:true});
+}
+const price=()=>'₹'+((C.cfg.pricePaise||149900)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+// Shows what PhonePe says about the order. Returns true when nothing more will change.
+function showOrder(b){
+ const p=(b.payment&&b.payment[0])||{},s=b.status,test=C.cfg.live?'':' (sandbox: no real money moved)';
+ $('bRetry').textContent='Try payment again';
+ if(s==='PAID'){node('Del','SHIPMENT CREATED','ok');result('Payment received'+(p.mode?' by '+({UPI_INTENT:'UPI',UPI_COLLECT:'UPI',UPI_QR:'UPI QR',CARD:'card',NET_BANKING:'net banking'}[p.mode]||p.mode.toLowerCase()):'')+'. Reference '+b.paymentId+'. Your order is confirmed'+test+'.','ok');return true}
+ if(s==='PAYMENT_FAILED'){node('Del','NOT SENT','');result('The payment failed'+(p.errorCode?' ('+p.errorCode+')':'')+'. If money left your account, PhonePe and your bank send it back automatically (RBI limit for shop payments: 5 days). You can try again.','bad',{retry:true});return true}
+ if(s==='AWAITING_PAYMENT'||s==='STARTING_PAYMENT'){
+  result('Waiting for PhonePe to confirm your payment. Do not pay again. This page keeps checking.'+(p.canResume?' If you closed the PhonePe page without paying, press Continue payment.':''),'warn',{status:true,retry:!!p.canResume});
+  if(p.canResume)$('bRetry').textContent='Continue payment';return false}
+ if(s==='REFUNDING'){result('Your payment of '+price()+' is being refunded. The bank usually takes 5 to 7 working days.','warn',{status:true});return false}
+ if(s==='REFUNDED'){result('Your payment of '+price()+' was refunded.'+test,'ok');return true}
+ if(s==='REFUND_FAILED'){result('The refund did not go through yet. The shop has been told and will try again. Contact the shop if it does not arrive.','bad');return true}
+ if(s==='CANCELLED'){const late=(p.refunds||[]).length;result('Order '+b.orderId+' cancelled.'+(late?' A payment that arrived after you cancelled is being refunded automatically.':' No money was taken.'),late?'warn':'');return true}
+ result('Order status: '+s+'.','warn',{status:true});return false;
+}
+async function pollPayment(){
+ const waits=[0,2000,3000,5000,8000,13000,20000];
+ for(let i=0;i<60;i++){
+  await sleep(waits[i]??30000);
+  const r=await api('GET','/api/orders/'+C.order,null,{timeout:20000,quiet:i>0});
+  if(r.status===404){result('This order is no longer on the server. If money left your account, contact the shop with your UPI reference.','bad');return}
+  if(r.status===200&&showOrder(r.body))return;
+ }
+}
 async function pay(){
+ if(C.cfg.realPayments)return payReal();
  view('paying');lock(true);
  let r;
  for(let attempt=0;attempt<=3;attempt++){
@@ -373,6 +420,7 @@ async function pay(){
 }
 
 async function checkStatus(){
+ if(C.cfg.realPayments){lock(true);const r=await api('GET','/api/orders/'+C.order,null,{timeout:20000});lock(false);if(r.status===200)showOrder(r.body);else msg('Could not reach the shop. Check again in a moment.','warn');return}
  lock(true);const r=await api('GET','/api/orders/'+C.order,null,{timeout:3000});lock(false);
  if(r.timeout)return msg('Status check timed out too. Switch the network to 5G or 4G and check again.','warn');
  const s=r.body.status;
@@ -419,6 +467,32 @@ setInterval(()=>{
 },1000);
 try{const m=localStorage.getItem('spss.mobile');if(m)$('mobile').value=m}catch(e){}showPhoneNum();
 Phone.setSignal('good');view('checkout');slog('Services started. Order, Payment and Delivery RUNNING. Circuit breaker CLOSED.','ok');refresh();
+// Real payment settings from the server, and the return from PhonePe's payment page
+(async()=>{
+ try{C.cfg=await (await fetch('/api/config',{cache:'no-store'})).json()}catch(e){}
+ const c=C.cfg;
+ if(c.realPayments){
+  $('modeTag').textContent=c.live?'LIVE SHOP: real money is charged through PhonePe':'PhonePe sandbox: test payments only, no real money moves';
+  $('modeTag').className='tag '+(c.live?'live':'sbx');
+  document.querySelector('.product .price').textContent=price();if(c.product)document.querySelector('.product b').textContent=c.product;
+  document.querySelector('.product .small').textContent=c.live?'Paid through PhonePe':'PhonePe sandbox test product';
+  $('bVerify').textContent='Verify and pay '+price();$('netBox').hidden=true;
+  $('payNote').hidden=false;$('payNote').textContent='You pay on PhonePe\'s secure page with PhonePe, Google Pay, any UPI app or a card. The amount is set by the shop, not by this page.';
+  if(c.otp==='skipped'){$('chanBox').hidden=true;$('mobErr').textContent='Optional. Your UPI PIN at PhonePe protects the payment.'}
+  document.querySelector('#nPay em').textContent='charges through PhonePe';
+  if(c.live){document.querySelector('header p').textContent='Order, then pay on PhonePe\'s secure page with PhonePe, Google Pay, any UPI app or a card. The Order, Payment and Delivery services track every payment until PhonePe confirms it, and refund automatically if something goes wrong.';
+   for(const sel of ['section[aria-label="Simulated phone and controls"]'])document.querySelector(sel).hidden=true;
+   const sl=$('svcLog');if(sl)sl.closest('section').hidden=true;}
+  $('footText').textContent=(c.merchant?c.merchant+'. ':'')+(c.live?'Payments are processed by PhonePe.':'Student project. PhonePe sandbox: no real money moves.');
+ }
+ if(c.adminLocked)for(const el of document.querySelectorAll('.ctrls, .ctrls ~ *, h2+.ctrls'))el.hidden=true;
+ if(c.adminLocked){const h=[...document.querySelectorAll('h2')].find(x=>/Break the payment service/.test(x.textContent));if(h)h.hidden=true}
+ const q=new URLSearchParams(location.search);
+ if(q.get('pg')==='return'&&/^ORD-\d+$/.test(q.get('order')||'')){
+  C.order=q.get('order');history.replaceState(null,'',location.pathname);$('orderTag').textContent='Order '+C.order;
+  view('paying');msg('Checking your payment with PhonePe...');pollPayment();
+ }
+})();
 }
 </script>
 </body>

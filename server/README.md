@@ -14,7 +14,10 @@ Open http://localhost:8080 (keep `client.html` in the same folder).
 | POST | /api/orders | Place order, sends OTP (201). Body `{"phone":"+919876543210","notify":"auto"\|"sms"\|"push"\|"email"\|"all"}`. Phone is required when SMS is used (400 INVALID_PHONE otherwise) |
 | POST | /api/orders/{id}/otp | Verify OTP `{"otp":"123456"}` (200 / 401 wrong / 410 expired / 423 locked) |
 | POST | /api/orders/{id}/otp/resend | New OTP (max 3) |
-| POST | /api/orders/{id}/pay | Charge through the circuit breaker (200 / 503 busy, down or circuit open) |
+| POST | /api/orders/{id}/pay | Charge through the circuit breaker (200 / 503 busy, down or circuit open). With PhonePe keys: returns `{"status":"REDIRECT","redirectUrl":...}`, reuses a pending payment page, 409 PAYMENT_PENDING if one is still being confirmed |
+| POST | /api/orders/{id}/refund | Refund a paid order through PhonePe (needs `X-Admin-Token`) |
+| GET | /api/config | Payment mode (simulation / sandbox / production), price, product, whether admin is locked |
+| POST | /api/phonepe/webhook | PhonePe webhook (checked with SHA256 of username:password, then confirmed with the Order Status API) |
 | GET | /api/orders/{id} | Order status (use after a timeout, never pay twice) |
 | POST | /api/orders/{id}/cancel | Cancel |
 | GET | /api/dashboard | Monitoring numbers |
@@ -22,6 +25,9 @@ Open http://localhost:8080 (keep `client.html` in the same folder).
 | GET | /api/orders/{id}/otp/status | Delivery check per channel: DELIVERED / SENDING / WAITING_FOR_PHONE / STANDBY |
 | POST | /api/admin/phone | Phone network `{"signal":"good"\|"weak"\|"none"}` |
 | POST | /api/admin/wifi | Phone Wi-Fi `{"wifi":"on"\|"off"}` |
+
+## Real payments (PhonePe, Google Pay through UPI)
+See [GO-LIVE.md](GO-LIVE.md): sandbox first, then live with production keys.
 
 ## Deploy to the web
 The server reads `PORT` and listens on 0.0.0.0, so it runs on any Java host. The `Dockerfile` in the

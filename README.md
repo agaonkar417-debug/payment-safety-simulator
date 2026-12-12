@@ -35,6 +35,9 @@ arrive as a **real SMS** through Twilio Verify.
 
 Twilio keys are never stored in this repo. They live only in the script window or in the host's settings.
 
+## Real payments
+The Java server can take real UPI and card payments through PhonePe (customers can pay with PhonePe, Google Pay or any UPI app). Steps, requirements and safety rules: [server/GO-LIVE.md](server/GO-LIVE.md).
+
 ## Files
 
 - `index.html`: the whole app (client and simulated services). Opened outside Claude it still works, with the simulated phone only.
